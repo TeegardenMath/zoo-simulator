@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCII Zoo Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #fff;
+            color: #000;
+            padding: 20px;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .container {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 20px;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .title {
+            text-align: center;
+            font-size: 16px;
+            margin-bottom: 15px;
+            color: #000;
+            letter-spacing: 1px;
+            border-bottom: 1px solid #000;
+            padding-bottom: 10px;
+        }
+
+        .zoo-view {
+            background: #fff;
+            border: 1px solid #000;
+            padding: 10px;
+            position: relative;
+            overflow: auto;
+            min-height: 0;
+        }
+
+        .zoo-grid {
+            line-height: 1.2;
+            letter-spacing: 0.1em;
+            font-size: 14px;
+            cursor: default;
+            user-select: none;
+        }
+
+        .zoo-grid div {
+            white-space: pre;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        .panel {
+            background: #fff;
+            border: 1px solid #000;
+            padding: 15px;
+            flex-shrink: 0;
+        }
+
+        .panel h2 {
+            color: #000;
+            margin-bottom: 10px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            font-size: 13px;
+            color: #000;
+        }
+
+        .controls {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+        }
+
+        button {
+            background: #fff;
+            color: #000;
+            border: 1px solid #000;
+            padding: 5px 10px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        button:hover {
+            background: #f0f0f0;
+        }
+
+        button:active {
+            background: #e0e0e0;
+        }
+
+        button.active {
+            background: #000;
+            color: #fff;
+        }
+
+        .animal-list {
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+
+        .animal-item {
+            padding: 8px;
+            margin: 5px 0;
+            border: 1px solid #ccc;
+            cursor: pointer;
+        }
+
+        .animal-item:hover {
+            background: #f5f5f5;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: #fff;
+            border: 1px solid #000;
+            padding: 8px;
+            font-size: 11px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            min-width: 150px;
+            color: #000;
+        }
+
+        .tooltip.visible {
+            display: block;
+        }
+
+        .tooltip-title {
+            color: #000;
+            font-weight: bold;
+            margin-bottom: 3px;
+        }
+
+        .buy-section {
+            /* Always visible */
+        }
+
+        .money {
+            color: #000;
+            font-weight: bold;
+        }
+
+        .rarity-common { color: #666; }
+        .rarity-uncommon { color: #080; }
+        .rarity-rare { color: #06c; }
+        .rarity-epic { color: #808; }
+        .rarity-legendary { color: #c80; }
+
+        /* Modal styles */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: #fff;
+            border: 2px solid #000;
+            padding: 20px;
+            max-width: 400px;
+            width: 90%;
+            color: #000;
+        }
+
+        /* Floating heart animation */
+        .floating-heart {
+            position: absolute;
+            pointer-events: none;
+            font-size: 20px;
+            animation: floatUp 2s ease-out forwards;
+            z-index: 1500;
+        }
+
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="title">🦁 ASCII ZOO SIMULATOR 🦁</div>
+    <div class="container">
+        <div class="zoo-view">
+            <div class="zoo-grid" id="zooGrid"></div>
+            <div class="tooltip" id="tooltip"></div>
+        </div>
+
+        <div class="sidebar">
+            <div class="panel">
+                <h2>⏰ GAME INFO</h2>
+                <div class="stat-row">
+                    <span>Money:</span>
+                    <span class="money" id="money">$0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Day:</span>
+                    <span id="day">1</span>
+                </div>
+                <div class="stat-row">
+                    <span>Guests:</span>
+                    <span id="guestCount">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Animals:</span>
+                    <span id="animalCount">0</span>
+                </div>
+                <div class="stat-row" style="cursor: pointer;" onclick="game.showAttractivenessBreakdown()" title="Click for details">
+                    <span>Attractiveness:</span>
+                    <span id="attractiveness">☆☆☆☆☆</span>
+                </div>
+                <div class="stat-row">
+                    <span>Daily Income:</span>
+                    <span class="money" id="dailyIncome">$0</span>
+                </div>
+                <div class="controls">
+                    <button onclick="game.setSpeed(0)">⏸ Pause</button>
+                    <button onclick="game.setSpeed(1)" class="active">▶ 1x</button>
+                    <button onclick="game.setSpeed(2)">⏩ 2x</button>
+                    <button onclick="game.setSpeed(10)">⏭ 10x</button>
+                    <button onclick="game.setSpeed(100)">⏭⏭ 100x</button>
+                </div>
+            </div>
+
+            <div class="panel" id="notificationsPanel" style="display: none;">
+                <h2>📰 NOTIFICATIONS</h2>
+                <div id="notificationsList" style="font-size: 11px;"></div>
+            </div>
+
+            <div class="panel">
+                <h2>🛒 ANIMAL CATALOG</h2>
+                <div id="buySection" class="buy-section">
+                    <div style="margin-bottom: 10px; font-size: 11px;">
+                        Click an animal to purchase
+                    </div>
+                </div>
+                <div id="shopList" style="font-size: 12px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Animal Details Modal -->
+    <div class="modal" id="animalModal" style="display: none;">
+        <div class="modal-content">
+            <div id="animalDetails"></div>
+        </div>
+    </div>
+
+    <script>
+        // Game constants
+        const GRID_WIDTH = 100;
+        const GRID_HEIGHT = 50;
+        const TICK_RATE = 100; // ms per game tick
+        const TICKS_PER_DAY = 100;
+        const GUEST_SPAWN_RATE = 0.05; // Reduced spawn rate
+
+        // Species database
+        // SPECIES DATABASE
+        // Organized by: biome -> rarity tier
+        // Each species has unique breeding rate (breedChance) reflecting captivity difficulty
+        // Lower breedChance = rarer in catalog OR harder to breed (or both)
+        
+        const SPECIES_DATA = {
+            // SAVANNA ANIMALS
+            savanna: {
+                common: [
+                    { key: 'meerkat', name: 'Meerkat', char: 'k', color: '#c8a060', niche: 'omnivore', cost: 800, lifespan: 150, gestation: 2, breedingAge: 12, breedChance: 0.08 },
+                    { key: 'ostrich', name: 'Ostrich', char: 'O', color: '#8b7355', niche: 'herbivore', cost: 1200, lifespan: 480, gestation: 1.5, breedingAge: 24, breedChance: 0.06 },
+                    { key: 'warthog', name: 'Warthog', char: 'W', color: '#8b6f47', niche: 'omnivore', cost: 1000, lifespan: 180, gestation: 4, breedingAge: 18, breedChance: 0.07 },
+                    { key: 'gazelle', name: 'Gazelle', char: 'G', color: '#d4a574', niche: 'herbivore', cost: 1100, lifespan: 144, gestation: 6, breedingAge: 12, breedChance: 0.06 },
+                    { key: 'zebra', name: 'Zebra', char: 'Z', color: '#555', niche: 'herbivore', cost: 1500, lifespan: 300, gestation: 12, breedingAge: 36, breedChance: 0.05 },
+                ],
+                uncommon: [
+                    { key: 'hyena', name: 'Hyena', char: 'H', color: '#a0826d', niche: 'predator', cost: 2200, lifespan: 180, gestation: 3, breedingAge: 24, breedChance: 0.05 },
+                    { key: 'wildebeest', name: 'Wildebeest', char: 'w', color: '#6b5d52', niche: 'herbivore', cost: 1800, lifespan: 240, gestation: 8, breedingAge: 24, breedChance: 0.04 },
+                    { key: 'giraffe', name: 'Giraffe', char: 'g', color: '#d4a76a', niche: 'herbivore', cost: 4000, lifespan: 300, gestation: 15, breedingAge: 48, breedChance: 0.03 },
+                    { key: 'hippo', name: 'Hippopotamus', char: 'h', color: '#8b7d6b', niche: 'herbivore', cost: 3500, lifespan: 480, gestation: 8, breedingAge: 60, breedChance: 0.04 },
+                ],
+                rare: [
+                    { key: 'lion', name: 'Lion', char: 'L', color: '#d4a017', niche: 'predator', cost: 5000, lifespan: 180, gestation: 4, breedingAge: 24, breedChance: 0.05 },
+                    { key: 'cheetah', name: 'Cheetah', char: 'C', color: '#d4a020', niche: 'predator', cost: 5500, lifespan: 144, gestation: 3, breedingAge: 20, breedChance: 0.03 },
+                    { key: 'leopard', name: 'Leopard', char: 'l', color: '#d4a040', niche: 'predator', cost: 6000, lifespan: 156, gestation: 3, breedingAge: 24, breedChance: 0.04 },
+                ],
+                epic: [
+                    { key: 'elephant', name: 'Elephant', char: 'E', color: '#666', niche: 'herbivore', cost: 8000, lifespan: 600, gestation: 22, breedingAge: 120, breedChance: 0.02 },
+                    { key: 'rhino', name: 'Rhinoceros', char: 'R', color: '#6b6b6b', niche: 'herbivore', cost: 9000, lifespan: 540, gestation: 16, breedingAge: 84, breedChance: 0.015 },
+                ],
+                legendary: [
+                    { key: 'blackrhino', name: 'Black Rhino', char: 'r', color: '#4a4a4a', niche: 'herbivore', cost: 15000, lifespan: 480, gestation: 15, breedingAge: 72, breedChance: 0.01 },
+                ]
+            },
+            
+            // FOREST ANIMALS
+            forest: {
+                common: [
+                    { key: 'monkey', name: 'Monkey', char: 'M', color: '#8b4513', niche: 'omnivore', cost: 1500, lifespan: 300, gestation: 6, breedingAge: 48, breedChance: 0.07 },
+                    { key: 'raccoon', name: 'Raccoon', char: 'm', color: '#696969', niche: 'omnivore', cost: 900, lifespan: 180, gestation: 2, breedingAge: 12, breedChance: 0.08 },
+                    { key: 'deer', name: 'Deer', char: 'D', color: '#8b6914', niche: 'herbivore', cost: 1300, lifespan: 240, gestation: 7, breedingAge: 18, breedChance: 0.06 },
+                    { key: 'boar', name: 'Wild Boar', char: 'B', color: '#5c4033', niche: 'omnivore', cost: 1100, lifespan: 180, gestation: 4, breedingAge: 12, breedChance: 0.07 },
+                    { key: 'squirrel', name: 'Squirrel', char: 's', color: '#a0522d', niche: 'omnivore', cost: 500, lifespan: 120, gestation: 1.5, breedingAge: 6, breedChance: 0.09 },
+                ],
+                uncommon: [
+                    { key: 'badger', name: 'Badger', char: 'b', color: '#555', niche: 'omnivore', cost: 1600, lifespan: 168, gestation: 2, breedingAge: 12, breedChance: 0.05 },
+                    { key: 'fox', name: 'Fox', char: 'F', color: '#cd5c5c', niche: 'omnivore', cost: 1900, lifespan: 156, gestation: 2, breedingAge: 10, breedChance: 0.05 },
+                    { key: 'lynx', name: 'Lynx', char: 'y', color: '#bc8f8f', niche: 'predator', cost: 3200, lifespan: 180, gestation: 2.5, breedingAge: 24, breedChance: 0.04 },
+                    { key: 'sloth', name: 'Sloth', char: 'S', color: '#8b7d6b', niche: 'herbivore', cost: 2800, lifespan: 360, gestation: 6, breedingAge: 36, breedChance: 0.03 },
+                ],
+                rare: [
+                    { key: 'tiger', name: 'Tiger', char: 'T', color: '#ff6600', niche: 'predator', cost: 7000, lifespan: 200, gestation: 3.5, breedingAge: 36, breedChance: 0.04 },
+                    { key: 'gorilla', name: 'Gorilla', char: 'g', color: '#2f2f2f', niche: 'herbivore', cost: 6500, lifespan: 420, gestation: 8.5, breedingAge: 96, breedChance: 0.02 },
+                    { key: 'orangutan', name: 'Orangutan', char: 'o', color: '#cd7f32', niche: 'omnivore', cost: 6000, lifespan: 480, gestation: 8, breedingAge: 96, breedChance: 0.025 },
+                    { key: 'panther', name: 'Panther', char: 'P', color: '#1c1c1c', niche: 'predator', cost: 6800, lifespan: 180, gestation: 3, breedingAge: 24, breedChance: 0.035 },
+                ],
+                epic: [
+                    { key: 'redpanda', name: 'Red Panda', char: 'p', color: '#c85a3c', niche: 'omnivore', cost: 8500, lifespan: 156, gestation: 4.5, breedingAge: 18, breedChance: 0.025 },
+                    { key: 'jaguar', name: 'Jaguar', char: 'J', color: '#d4a040', niche: 'predator', cost: 9000, lifespan: 156, gestation: 3.5, breedingAge: 30, breedChance: 0.02 },
+                ],
+                legendary: [
+                    { key: 'snowleopard', name: 'Snow Leopard', char: 'n', color: '#c0c0c0', niche: 'predator', cost: 14000, lifespan: 180, gestation: 3.5, breedingAge: 24, breedChance: 0.015 },
+                ]
+            },
+            
+            // ARCTIC ANIMALS
+            arctic: {
+                common: [
+                    { key: 'seal', name: 'Seal', char: 's', color: '#696969', niche: 'omnivore', cost: 1400, lifespan: 360, gestation: 11, breedingAge: 36, breedChance: 0.06 },
+                    { key: 'arcticfox', name: 'Arctic Fox', char: 'f', color: '#f0f8ff', niche: 'omnivore', cost: 1600, lifespan: 144, gestation: 2, breedingAge: 10, breedChance: 0.06 },
+                    { key: 'reindeer', name: 'Reindeer', char: 'r', color: '#8b7355', niche: 'herbivore', cost: 1800, lifespan: 180, gestation: 7.5, breedingAge: 24, breedChance: 0.05 },
+                ],
+                uncommon: [
+                    { key: 'penguin', name: 'Penguin', char: 'P', color: '#000', niche: 'omnivore', cost: 2000, lifespan: 240, gestation: 2, breedingAge: 36, breedChance: 0.05 },
+                    { key: 'walrus', name: 'Walrus', char: 'w', color: '#8b7d6b', niche: 'omnivore', cost: 2800, lifespan: 480, gestation: 15, breedingAge: 72, breedChance: 0.04 },
+                    { key: 'arctichair', name: 'Arctic Hare', char: 'a', color: '#ffffff', niche: 'herbivore', cost: 1200, lifespan: 96, gestation: 1.5, breedingAge: 8, breedChance: 0.07 },
+                ],
+                rare: [
+                    { key: 'polarbear', name: 'Polar Bear', char: 'B', color: '#f5f5dc', niche: 'predator', cost: 7500, lifespan: 300, gestation: 8, breedingAge: 48, breedChance: 0.03 },
+                    { key: 'wolf', name: 'Arctic Wolf', char: 'W', color: '#d3d3d3', niche: 'predator', cost: 5500, lifespan: 144, gestation: 2, breedingAge: 22, breedChance: 0.04 },
+                ],
+                epic: [
+                    { key: 'muskox', name: 'Musk Ox', char: 'x', color: '#654321', niche: 'herbivore', cost: 8000, lifespan: 240, gestation: 8, breedingAge: 48, breedChance: 0.03 },
+                ],
+                legendary: [
+                    { key: 'narwhal', name: 'Narwhal', char: 'N', color: '#b0c4de', niche: 'omnivore', cost: 16000, lifespan: 600, gestation: 15, breedingAge: 108, breedChance: 0.01 },
+                ]
+            },
+            
+            // AQUATIC ANIMALS
+            aquatic: {
+                common: [
+                    { key: 'otter', name: 'Otter', char: 'o', color: '#654321', niche: 'omnivore', cost: 1500, lifespan: 180, gestation: 2, breedingAge: 24, breedChance: 0.06 },
+                    { key: 'beaver', name: 'Beaver', char: 'v', color: '#8b6914', niche: 'herbivore', cost: 1200, lifespan: 240, gestation: 3.5, breedingAge: 24, breedChance: 0.06 },
+                    { key: 'duck', name: 'Duck', char: 'd', color: '#8b7500', niche: 'omnivore', cost: 400, lifespan: 120, gestation: 1, breedingAge: 6, breedChance: 0.09 },
+                ],
+                uncommon: [
+                    { key: 'flamingo', name: 'Flamingo', char: 'F', color: '#ff69b4', niche: 'omnivore', cost: 2200, lifespan: 300, gestation: 1, breedingAge: 72, breedChance: 0.04 },
+                    { key: 'pelican', name: 'Pelican', char: 'p', color: '#f5deb3', niche: 'omnivore', cost: 1800, lifespan: 300, gestation: 1, breedingAge: 36, breedChance: 0.05 },
+                    { key: 'crocodile', name: 'Crocodile', char: 'c', color: '#556b2f', niche: 'predator', cost: 3500, lifespan: 600, gestation: 3, breedingAge: 120, breedChance: 0.04 },
+                ],
+                rare: [
+                    { key: 'dolphin', name: 'Dolphin', char: 'D', color: '#4682b4', niche: 'omnivore', cost: 6000, lifespan: 480, gestation: 12, breedingAge: 72, breedChance: 0.03 },
+                    { key: 'sealion', name: 'Sea Lion', char: 'L', color: '#8b7355', niche: 'omnivore', cost: 4500, lifespan: 300, gestation: 11, breedingAge: 48, breedChance: 0.04 },
+                ],
+                epic: [
+                    { key: 'orca', name: 'Orca', char: 'O', color: '#000', niche: 'predator', cost: 10000, lifespan: 600, gestation: 17, breedingAge: 180, breedChance: 0.015 },
+                    { key: 'manatee', name: 'Manatee', char: 'M', color: '#696969', niche: 'herbivore', cost: 8500, lifespan: 720, gestation: 13, breedingAge: 60, breedChance: 0.02 },
+                ],
+                legendary: [
+                    { key: 'bluewhale', name: 'Blue Whale', char: 'Q', color: '#4169e1', niche: 'omnivore', cost: 20000, lifespan: 1080, gestation: 12, breedingAge: 120, breedChance: 0.01 },
+                ]
+            },
+            
+            // DESERT ANIMALS
+            desert: {
+                common: [
+                    { key: 'tortoise', name: 'Tortoise', char: 't', color: '#8b7355', niche: 'herbivore', cost: 1000, lifespan: 600, gestation: 3, breedingAge: 180, breedChance: 0.05 },
+                    { key: 'lizard', name: 'Lizard', char: 'z', color: '#9acd32', niche: 'omnivore', cost: 600, lifespan: 96, gestation: 1.5, breedingAge: 12, breedChance: 0.08 },
+                    { key: 'snake', name: 'Snake', char: 'S', color: '#8b8b00', niche: 'predator', cost: 1100, lifespan: 240, gestation: 2, breedingAge: 24, breedChance: 0.06 },
+                    { key: 'roadrunner', name: 'Roadrunner', char: 'u', color: '#8b7355', niche: 'omnivore', cost: 800, lifespan: 96, gestation: 0.75, breedingAge: 12, breedChance: 0.07 },
+                ],
+                uncommon: [
+                    { key: 'camel', name: 'Camel', char: 'C', color: '#d2b48c', niche: 'herbivore', cost: 2500, lifespan: 480, gestation: 13, breedingAge: 60, breedChance: 0.04 },
+                    { key: 'scorpion', name: 'Scorpion', char: 'X', color: '#8b4500', niche: 'predator', cost: 1500, lifespan: 60, gestation: 0.5, breedingAge: 6, breedChance: 0.07 },
+                    { key: 'vulture', name: 'Vulture', char: 'V', color: '#696969', niche: 'omnivore', cost: 1700, lifespan: 240, gestation: 2, breedingAge: 60, breedChance: 0.04 },
+                ],
+                rare: [
+                    { key: 'coyote', name: 'Coyote', char: 'y', color: '#8b7355', niche: 'predator', cost: 3800, lifespan: 156, gestation: 2, breedingAge: 22, breedChance: 0.05 },
+                    { key: 'bighorn', name: 'Bighorn Sheep', char: 'i', color: '#8b7d6b', niche: 'herbivore', cost: 4200, lifespan: 180, gestation: 6, breedingAge: 30, breedChance: 0.04 },
+                ],
+                epic: [
+                    { key: 'fennec', name: 'Fennec Fox', char: 'e', color: '#f5deb3', niche: 'omnivore', cost: 7500, lifespan: 144, gestation: 2, breedingAge: 12, breedChance: 0.03 },
+                ],
+                legendary: [
+                    { key: 'komodo', name: 'Komodo Dragon', char: 'K', color: '#556b2f', niche: 'predator', cost: 13000, lifespan: 360, gestation: 2.5, breedingAge: 108, breedChance: 0.015 },
+                ]
+            },
+            
+            // MOUNTAIN ANIMALS
+            mountain: {
+                common: [
+                    { key: 'goat', name: 'Mountain Goat', char: 'G', color: '#f5f5f5', niche: 'herbivore', cost: 1300, lifespan: 180, gestation: 6, breedingAge: 30, breedChance: 0.06 },
+                    { key: 'eagle', name: 'Eagle', char: 'e', color: '#8b6914', niche: 'predator', cost: 1800, lifespan: 240, gestation: 1.5, breedingAge: 48, breedChance: 0.05 },
+                ],
+                uncommon: [
+                    { key: 'ibex', name: 'Ibex', char: 'I', color: '#8b7d6b', niche: 'herbivore', cost: 2400, lifespan: 180, gestation: 6, breedingAge: 24, breedChance: 0.04 },
+                    { key: 'condor', name: 'Condor', char: 'c', color: '#2f2f2f', niche: 'omnivore', cost: 3000, lifespan: 600, gestation: 2, breedingAge: 72, breedChance: 0.03 },
+                ],
+                rare: [
+                    { key: 'yak', name: 'Yak', char: 'Y', color: '#3d3d3d', niche: 'herbivore', cost: 4500, lifespan: 240, gestation: 9, breedingAge: 36, breedChance: 0.04 },
+                ],
+                epic: [
+                    { key: 'puma', name: 'Puma', char: 'U', color: '#bc8f8f', niche: 'predator', cost: 8000, lifespan: 156, gestation: 3, breedingAge: 30, breedChance: 0.03 },
+                ],
+                legendary: [
+                    { key: 'goldeagle', name: 'Golden Eagle', char: 'A', color: '#ffd700', niche: 'predator', cost: 12000, lifespan: 360, gestation: 1.5, breedingAge: 48, breedChance: 0.02 },
+                ]
+            },
+            
+            // TROPICAL/JUNGLE ANIMALS
+            tropical: {
+                common: [
+                    { key: 'parrot', name: 'Parrot', char: 'p', color: '#00ff00', niche: 'omnivore', cost: 1200, lifespan: 600, gestation: 1, breedingAge: 36, breedChance: 0.06 },
+                    { key: 'toucan', name: 'Toucan', char: 't', color: '#ff8c00', niche: 'omnivore', cost: 1400, lifespan: 240, gestation: 0.75, breedingAge: 48, breedChance: 0.05 },
+                    { key: 'lemur', name: 'Lemur', char: 'l', color: '#8b7d6b', niche: 'omnivore', cost: 1600, lifespan: 180, gestation: 4.5, breedingAge: 24, breedChance: 0.06 },
+                ],
+                uncommon: [
+                    { key: 'capybara', name: 'Capybara', char: 'C', color: '#8b6914', niche: 'herbivore', cost: 2200, lifespan: 120, gestation: 5, breedingAge: 18, breedChance: 0.05 },
+                    { key: 'tapir', name: 'Tapir', char: 'T', color: '#2f4f4f', niche: 'herbivore', cost: 2800, lifespan: 360, gestation: 13, breedingAge: 36, breedChance: 0.04 },
+                    { key: 'anteater', name: 'Anteater', char: 'A', color: '#a0826d', niche: 'omnivore', cost: 2500, lifespan: 180, gestation: 6, breedingAge: 30, breedChance: 0.04 },
+                ],
+                rare: [
+                    { key: 'anaconda', name: 'Anaconda', char: 'n', color: '#556b2f', niche: 'predator', cost: 5000, lifespan: 360, gestation: 6, breedingAge: 48, breedChance: 0.03 },
+                    { key: 'macaw', name: 'Macaw', char: 'M', color: '#0000ff', niche: 'omnivore', cost: 4500, lifespan: 600, gestation: 1, breedingAge: 60, breedChance: 0.035 },
+                ],
+                epic: [
+                    { key: 'okapi', name: 'Okapi', char: 'k', color: '#8b4513', niche: 'herbivore', cost: 9000, lifespan: 360, gestation: 14, breedingAge: 72, breedChance: 0.02 },
+                ],
+                legendary: [
+                    { key: 'cloudleopard', name: 'Clouded Leopard', char: 'q', color: '#d3d3d3', niche: 'predator', cost: 14000, lifespan: 204, gestation: 3, breedingAge: 30, breedChance: 0.015 },
+                ]
+            }
+        };
+        
+        // Flatten into SPECIES object for backward compatibility
+        const SPECIES = {};
+        Object.keys(SPECIES_DATA).forEach(biome => {
+            Object.keys(SPECIES_DATA[biome]).forEach(rarity => {
+                SPECIES_DATA[biome][rarity].forEach(species => {
+                    SPECIES[species.key] = {
+                        ...species,
+                        rarity: rarity,
+                        biome: biome
+                    };
+                });
+            });
+        });
+
+        // Game state
+        const game = {
+            grid: [],
+            entities: [],
+            enclosures: [],
+            money: 10000,
+            day: 1,
+            tick: 0,
+            speed: 1,
+            running: true,
+            entrance: null,
+            selectedEnclosure: null,
+            pendingPurchase: null, // Animal being purchased
+            selectedAnimal: null, // Currently selected animal for viewing/editing
+            hoveredEntity: null, // Entity being hovered over (to freeze movement)
+            availableSpecies: [], // Currently available in catalog
+            catalogAnimals: [], // Individual animals for sale with unique stats
+            lastCatalogChange: 0, // Track last time catalog changed
+
+            // Name generation
+            nameAdjectives: ['Happy', 'Sleepy', 'Mighty', 'Tiny', 'Swift', 'Brave', 'Gentle', 'Wild', 'Clever', 'Lucky', 'Fuzzy', 'Spot', 'Stripe', 'Shadow', 'Sunny', 'Misty', 'Rocky', 'River', 'Storm', 'Frost'],
+            nameNouns: ['Paws', 'Tail', 'Whiskers', 'Roar', 'Dash', 'Bounce', 'Snout', 'Fang', 'Claw', 'Wing', 'Fur', 'Ear', 'Foot', 'Eye', 'Nose', 'Tooth', 'Hide', 'Mane', 'Horn', 'Tusk'],
+
+            generateName() {
+                const adj = this.nameAdjectives[Math.floor(Math.random() * this.nameAdjectives.length)];
+                const noun = this.nameNouns[Math.floor(Math.random() * this.nameNouns.length)];
+                return adj + noun;
+            },
+
+            initializeCatalog() {
+                // Start with 3-4 species available, weighted by rarity
+                // Common: 50% chance, Uncommon: 25%, Rare: 15%, Epic: 7%, Legendary: 3%
+                const rarityWeights = {
+                    common: 0.50,
+                    uncommon: 0.25,
+                    rare: 0.15,
+                    epic: 0.07,
+                    legendary: 0.03
+                };
+                
+                const allSpeciesKeys = Object.keys(SPECIES);
+                const availablePool = [];
+                
+                // Build weighted pool
+                allSpeciesKeys.forEach(key => {
+                    const species = SPECIES[key];
+                    const weight = rarityWeights[species.rarity] || 0.1;
+                    const count = Math.max(1, Math.round(weight * 100));
+                    for (let i = 0; i < count; i++) {
+                        availablePool.push(key);
+                    }
+                });
+                
+                // Select 3-4 random species from weighted pool
+                this.availableSpecies = [];
+                const numSpecies = 3 + Math.floor(Math.random() * 2);
+                
+                const usedIndices = new Set();
+                while (this.availableSpecies.length < numSpecies && availablePool.length > 0) {
+                    const randomIndex = Math.floor(Math.random() * availablePool.length);
+                    const selectedSpecies = availablePool[randomIndex];
+                    
+                    if (!this.availableSpecies.includes(selectedSpecies)) {
+                        this.availableSpecies.push(selectedSpecies);
+                    }
+                }
+                
+                this.generateCatalogAnimals();
+            },
+
+            generateCatalogAnimals() {
+                // Generate 1-2 individual animals for each available species
+                this.catalogAnimals = [];
+                
+                this.availableSpecies.forEach(speciesKey => {
+                    const count = 1 + Math.floor(Math.random() * 2); // 1 or 2
+                    for (let i = 0; i < count; i++) {
+                        this.catalogAnimals.push({
+                            id: Math.random(),
+                            species: speciesKey,
+                            speciesData: SPECIES[speciesKey],
+                            name: this.generateName(),
+                            age: Math.floor(Math.random() * 12), // Random young age
+                        });
+                    }
+                });
+            },
+
+            updateCatalog() {
+                // Only update every 30-60 seconds (3000-6000 ticks at 100ms/tick)
+                const ticksSinceLastChange = this.tick - this.lastCatalogChange;
+                const minWaitTicks = 300; // 30 seconds minimum
+                
+                if (ticksSinceLastChange < minWaitTicks) return;
+                
+                // After minimum wait, small chance each tick to make a change
+                const allSpecies = Object.keys(SPECIES);
+                
+                // 0.3% chance to remove a species (if we have more than 2)
+                if (Math.random() < 0.003 && this.availableSpecies.length > 2) {
+                    const removeIdx = Math.floor(Math.random() * this.availableSpecies.length);
+                    this.availableSpecies.splice(removeIdx, 1);
+                    this.generateCatalogAnimals();
+                    this.lastCatalogChange = this.tick;
+                    this.updateUI();
+                    return;
+                }
+                
+                // 0.5% chance to add a species (if we have fewer than 4)
+                if (Math.random() < 0.005 && this.availableSpecies.length < 4) {
+                    const unavailable = allSpecies.filter(s => !this.availableSpecies.includes(s));
+                    if (unavailable.length > 0) {
+                        const newSpecies = unavailable[Math.floor(Math.random() * unavailable.length)];
+                        this.availableSpecies.push(newSpecies);
+                        this.generateCatalogAnimals();
+                        this.lastCatalogChange = this.tick;
+                        this.updateUI();
+                        return;
+                    }
+                }
+                
+                // 0.8% chance to swap out an individual animal for a new one
+                if (Math.random() < 0.008 && this.catalogAnimals.length > 0) {
+                    const swapIdx = Math.floor(Math.random() * this.catalogAnimals.length);
+                    const oldAnimal = this.catalogAnimals[swapIdx];
+                    this.catalogAnimals[swapIdx] = {
+                        id: Math.random(),
+                        species: oldAnimal.species,
+                        speciesData: oldAnimal.speciesData,
+                        name: this.generateName(),
+                        age: Math.floor(Math.random() * 12),
+                    };
+                    this.lastCatalogChange = this.tick;
+                    this.updateUI();
+                }
+            },
+
+            init() {
+                this.generateZoo();
+                this.spawnInitialAnimals();
+                this.initializeCatalog();
+                this.updateUI();
+                this.gameLoop();
+            },
+
+            generateZoo() {
+                // Initialize all as path
+                for (let y = 0; y < GRID_HEIGHT; y++) {
+                    this.grid[y] = [];
+                    for (let x = 0; x < GRID_WIDTH; x++) {
+                        this.grid[y][x] = { type: 'path', char: '░', color: '#ddd' };
+                    }
+                }
+
+                // Create entrance at top center
+                this.entrance = { x: Math.floor(GRID_WIDTH / 2), y: 0 };
+                this.grid[0][this.entrance.x] = { type: 'entrance', char: '█', color: '#d4a017' };
+
+                // Generate 12 varied enclosures
+                const enclosureConfigs = [
+                    // Top row - varied sizes
+                    { x: 3, y: 3, width: 18, height: 12 },
+                    { x: 24, y: 3, width: 22, height: 9 },
+                    { x: 49, y: 3, width: 15, height: 14 },
+                    { x: 67, y: 3, width: 20, height: 11 },
+                    
+                    // Middle-top row
+                    { x: 3, y: 18, width: 16, height: 10 },
+                    { x: 22, y: 15, width: 19, height: 13 },
+                    { x: 44, y: 20, width: 17, height: 8 },
+                    { x: 64, y: 17, width: 23, height: 11 },
+                    
+                    // Bottom row
+                    { x: 3, y: 31, width: 20, height: 16 },
+                    { x: 26, y: 31, width: 18, height: 14 },
+                    { x: 47, y: 31, width: 16, height: 12 },
+                    { x: 66, y: 31, width: 21, height: 15 }
+                ];
+
+                enclosureConfigs.forEach((config, idx) => {
+                    this.createEnclosure(config, idx);
+                });
+            },
+
+            createEnclosure(config, id) {
+                const { x, y, width, height } = config;
+                const enclosure = {
+                    id,
+                    x,
+                    y,
+                    width,
+                    height,
+                    tiles: [],
+                    animals: [],
+                    biome: null // No biome until first animal
+                };
+
+                // Draw borders
+                for (let i = 0; i < width; i++) {
+                    this.grid[y][x + i] = { type: 'fence', char: '═', color: '#b8860b', enclosure: id };
+                    this.grid[y + height - 1][x + i] = { type: 'fence', char: '═', color: '#b8860b', enclosure: id };
+                }
+                for (let i = 1; i < height - 1; i++) {
+                    this.grid[y + i][x] = { type: 'fence', char: '║', color: '#b8860b', enclosure: id };
+                    this.grid[y + i][x + width - 1] = { type: 'fence', char: '║', color: '#b8860b', enclosure: id };
+                }
+
+                // Corners
+                this.grid[y][x] = { type: 'fence', char: '╔', color: '#b8860b', enclosure: id };
+                this.grid[y][x + width - 1] = { type: 'fence', char: '╗', color: '#b8860b', enclosure: id };
+                this.grid[y + height - 1][x] = { type: 'fence', char: '╚', color: '#b8860b', enclosure: id };
+                this.grid[y + height - 1][x + width - 1] = { type: 'fence', char: '╝', color: '#b8860b', enclosure: id };
+
+                // Interior
+                for (let iy = 1; iy < height - 1; iy++) {
+                    for (let ix = 1; ix < width - 1; ix++) {
+                        this.grid[y + iy][x + ix] = { 
+                            type: 'enclosure', 
+                            char: '·', 
+                            color: '#bbb',
+                            enclosure: id 
+                        };
+                        enclosure.tiles.push({ x: x + ix, y: y + iy });
+                    }
+                }
+
+                this.enclosures.push(enclosure);
+            },
+
+            spawnInitialAnimals() {
+                // Only populate first 3 enclosures
+                this.spawnAnimal('monkey', 0);
+                this.spawnAnimal('lion', 1);
+                this.spawnAnimal('penguin', 2);
+            },
+
+            spawnAnimal(speciesKey, enclosureId) {
+                const species = SPECIES[speciesKey];
+                const enclosure = this.enclosures[enclosureId];
+                
+                if (!enclosure || enclosure.tiles.length === 0) return null;
+
+                const randomTile = enclosure.tiles[Math.floor(Math.random() * enclosure.tiles.length)];
+                
+                // Generate unique ID
+                if (!this.nextAnimalId) this.nextAnimalId = 1;
+                
+                const animal = {
+                    type: 'animal',
+                    id: this.nextAnimalId++,
+                    species: speciesKey,
+                    speciesData: species,
+                    name: this.generateName(),
+                    gender: Math.random() < 0.5 ? 'male' : 'female',
+                    x: randomTile.x,
+                    y: randomTile.y,
+                    age: 0,
+                    health: 100,
+                    hunger: 50,
+                    enclosure: enclosureId,
+                    pregnant: false,
+                    gestationRemaining: 0
+                };
+
+                this.entities.push(animal);
+                enclosure.animals.push(animal);
+                
+                // Set enclosure biome if it's the first animal
+                if (!enclosure.biome) {
+                    enclosure.biome = species.biome;
+                }
+                
+                return animal;
+            },
+
+            spawnGuest() {
+                // Use dynamic spawn rate based on zoo attractiveness
+                const attractiveness = this.calculateAttractiveness();
+                
+                if (Math.random() > attractiveness.spawnChance) return;
+
+                const guest = {
+                    type: 'guest',
+                    x: this.entrance.x,
+                    y: this.entrance.y + 1,
+                    ticksInZoo: 0
+                };
+
+                this.entities.push(guest);
+            },
+
+            startPurchase(catalogAnimal) {
+                const species = catalogAnimal.speciesData;
+                
+                if (this.money < species.cost) {
+                    alert('Not enough money!');
+                    return;
+                }
+
+                this.pendingPurchase = {
+                    species: catalogAnimal.species,
+                    speciesData: species,
+                    name: catalogAnimal.name,
+                    age: catalogAnimal.age
+                };
+                
+                // Remove this specific animal from the catalog
+                const index = this.catalogAnimals.indexOf(catalogAnimal);
+                if (index > -1) {
+                    this.catalogAnimals.splice(index, 1);
+                }
+                
+                this.updateUI();
+            },
+
+            cancelPurchase() {
+                this.pendingPurchase = null;
+                this.updateUI();
+            },
+
+            placeAnimal(enclosureId) {
+                if (!this.pendingPurchase) return;
+
+                const enclosure = this.enclosures[enclosureId];
+                const species = this.pendingPurchase.speciesData;
+
+                // Check if enclosure can accept this animal
+                if (enclosure.biome && enclosure.biome !== species.biome) {
+                    alert(`Incompatible biome! This enclosure is ${enclosure.biome}, but ${species.name} needs ${species.biome}`);
+                    return;
+                }
+
+                // Check niche compatibility if there are already animals
+                if (enclosure.animals.length > 0) {
+                    const hasHerbivore = enclosure.animals.some(a => SPECIES[a.species].niche === 'herbivore');
+                    const hasPredator = enclosure.animals.some(a => SPECIES[a.species].niche === 'predator');
+                    
+                    if (species.niche === 'predator' && hasHerbivore) {
+                        alert('Cannot mix predators with herbivores!');
+                        return;
+                    }
+                    if (species.niche === 'herbivore' && hasPredator) {
+                        alert('Cannot mix herbivores with predators!');
+                        return;
+                    }
+                }
+
+                // Purchase successful
+                this.money -= species.cost;
+                const animal = this.spawnAnimal(this.pendingPurchase.species, enclosureId);
+                if (animal) {
+                    animal.name = this.pendingPurchase.name;
+                    animal.age = this.pendingPurchase.age;
+                }
+                
+                this.pendingPurchase = null;
+                
+                this.updateUI();
+            },
+
+            canPlaceInEnclosure(enclosureId) {
+                if (!this.pendingPurchase) return false;
+
+                const enclosure = this.enclosures[enclosureId];
+                const species = this.pendingPurchase.speciesData;
+
+                // Empty enclosures accept anything
+                if (!enclosure.biome) return true;
+
+                // Check biome match
+                if (enclosure.biome !== species.biome) return false;
+
+                // Check niche compatibility
+                if (enclosure.animals.length > 0) {
+                    const hasHerbivore = enclosure.animals.some(a => SPECIES[a.species].niche === 'herbivore');
+                    const hasPredator = enclosure.animals.some(a => SPECIES[a.species].niche === 'predator');
+                    
+                    if (species.niche === 'predator' && hasHerbivore) return false;
+                    if (species.niche === 'herbivore' && hasPredator) return false;
+                }
+
+                return true;
+            },
+
+            renameAnimal(animal, newName) {
+                if (newName && newName.trim()) {
+                    animal.name = newName.trim();
+                    this.updateUI();
+                }
+            },
+
+            promptRename(animal) {
+                const newName = prompt(`Enter new name for ${animal.name}:`, animal.name);
+                if (newName && newName.trim()) {
+                    animal.name = newName.trim();
+                    this.updateAnimalDetails(); // Refresh the details panel
+                }
+            },
+
+            selectAnimal(animal) {
+                this.selectedAnimal = animal;
+                this.selectedEnclosureView = null;
+                this.updateAnimalDetails();
+            },
+
+            showEnclosureAnimals(enclosureId) {
+                this.selectedAnimal = null;
+                this.selectedEnclosureView = enclosureId;
+                this.updateEnclosureView();
+            },
+
+            deselectAnimal() {
+                this.selectedAnimal = null;
+                this.selectedEnclosureView = null;
+                document.getElementById('animalModal').style.display = 'none';
+            },
+
+            showAttractivenessBreakdown() {
+                const modal = document.getElementById('animalModal');
+                const details = document.getElementById('animalDetails');
+                const attr = this.calculateAttractiveness();
+
+                this.selectedAnimal = null;
+                this.selectedEnclosureView = null;
+
+                let topAttractionsHtml = '';
+                if (attr.topAttractions.length > 0) {
+                    topAttractionsHtml = '<div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #ccc;"><h4 style="margin-bottom: 10px;">Top Attractions:</h4>';
+                    attr.topAttractions.forEach((animal, idx) => {
+                        const rarityClass = `rarity-${animal.speciesData.rarity}`;
+                        topAttractionsHtml += `
+                            <div style="margin: 8px 0; padding: 8px; border: 1px solid #eee;">
+                                <span style="font-weight: bold;">#${idx + 1}</span>
+                                <span style="color: ${animal.speciesData.color}; font-size: 16px; margin: 0 5px;">${animal.speciesData.char}</span>
+                                <span>${animal.name}</span>
+                                <div style="font-size: 11px; color: #666; margin-top: 3px;">
+                                    <span class="${rarityClass}">${animal.speciesData.name}</span> • 
+                                    ${animal.speciesData.rarity}
+                                </div>
+                            </div>
+                        `;
+                    });
+                    topAttractionsHtml += '</div>';
+                } else {
+                    topAttractionsHtml = '<div style="margin-top: 15px; color: #666; text-align: center;">No animals yet!</div>';
+                }
+
+                details.innerHTML = `
+                    <div>
+                        <h3 style="margin-bottom: 15px; text-align: center; border-bottom: 1px solid #ccc; padding-bottom: 10px;">
+                            Zoo Attractiveness
+                        </h3>
+                        
+                        <div style="text-align: center; margin: 20px 0; font-size: 24px;">
+                            ${attr.rating}
+                        </div>
+                        
+                        <div style="text-align: center; margin-bottom: 20px;">
+                            <div style="font-size: 18px; font-weight: bold;">Score: ${attr.score}</div>
+                            <div style="font-size: 12px; color: #666; margin-top: 5px;">
+                                Guest spawn rate: ${Math.round(attr.spawnChance * 100)}%
+                            </div>
+                        </div>
+
+                        <div style="border: 1px solid #ccc; padding: 10px; background: #f9f9f9;">
+                            <h4 style="margin-bottom: 8px;">Breakdown:</h4>
+                            <div style="font-size: 12px;">
+                                <div style="margin: 3px 0;">Base Score: +${attr.breakdown.baseScore}</div>
+                                <div style="margin: 3px 0;">Animal Count: +${Math.round(attr.breakdown.animalCount)}</div>
+                                <div style="margin: 3px 0;">Rarity Bonus: +${Math.round(attr.breakdown.rarityBonus)}</div>
+                                <div style="margin: 3px 0;">Diversity Bonus: +${Math.round(attr.breakdown.diversityBonus)}</div>
+                                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ccc; font-weight: bold;">
+                                    Total: ${attr.breakdown.total}
+                                </div>
+                            </div>
+                        </div>
+
+                        ${topAttractionsHtml}
+
+                        <button onclick="game.deselectAnimal()" style="margin-top: 20px; width: 100%;">
+                            Close
+                        </button>
+                    </div>
+                `;
+
+                modal.style.display = 'flex';
+            },
+
+            updateAnimalDetails() {
+                const modal = document.getElementById('animalModal');
+                const details = document.getElementById('animalDetails');
+                
+                // Check if we're showing a single animal
+                if (this.selectedAnimal) {
+                    // Check if animal still exists
+                    if (!this.entities.includes(this.selectedAnimal)) {
+                        this.selectedAnimal = null;
+                        this.selectedEnclosureView = null;
+                        modal.style.display = 'none';
+                        return;
+                    }
+
+                    modal.style.display = 'flex';
+                    const animal = this.selectedAnimal;
+                    const rarityClass = `rarity-${animal.speciesData.rarity}`;
+                    const lifespanThreshold = animal.speciesData.lifespan * 0.8;
+                    const isElderly = animal.age >= lifespanThreshold;
+                    const elderlyWarning = isElderly ? '<div style="color: #c00; margin-top: 5px; font-weight: bold;">⚠ ELDERLY</div>' : '';
+                    const isBaby = animal.age < animal.speciesData.breedingAge;
+                    const babyStatus = isBaby ? '<div style="color: #08f; margin-top: 5px; font-weight: bold;">🍼 BABY</div>' : '';
+                    
+                    const genderSymbol = animal.gender === 'male' ? '♂' : '♀';
+                    const genderText = animal.gender === 'male' ? 'Male' : 'Female';
+                    
+                    let pregnancyStatus = '';
+                    if (animal.pregnant) {
+                        pregnancyStatus = `
+                            <div style="margin: 6px 0; color: #c08;">
+                                <span style="color: #666;">Pregnant:</span> 
+                                <span style="color: #000;">Yes (${animal.gestationRemaining} days remaining) ❤️</span>
+                            </div>
+                        `;
+                    }
+                    
+                    let breedingStatus = '';
+                    if (isBaby) {
+                        breedingStatus = `<div style="margin: 6px 0; color: #666;">Status: Too young to breed (${animal.speciesData.breedingAge - animal.age} months until mature)</div>`;
+                    } else if (animal.health < 70) {
+                        breedingStatus = `<div style="margin: 6px 0; color: #c00;">Status: Too unhealthy to breed (needs 70%+ health)</div>`;
+                    } else if (animal.gender === 'female' && animal.pregnant) {
+                        breedingStatus = `<div style="margin: 6px 0; color: #c08;">Status: Pregnant</div>`;
+                    } else {
+                        breedingStatus = `<div style="margin: 6px 0; color: #080;">Status: Can breed</div>`;
+                    }
+
+                    details.innerHTML = `
+                        <div style="text-align: center; margin-bottom: 20px; border-bottom: 1px solid #ccc; padding-bottom: 15px;">
+                            <div style="font-size: 24px; margin-bottom: 10px;">
+                                <span style="color: ${animal.speciesData.color}">${isBaby ? animal.speciesData.char.toLowerCase() : animal.speciesData.char}</span>
+                            </div>
+                            <div class="${rarityClass}" style="font-size: 16px; margin-bottom: 8px;">${animal.speciesData.name}</div>
+                            <div style="color: #000; font-size: 14px;">"${animal.name}"</div>
+                            ${elderlyWarning}
+                            ${babyStatus}
+                        </div>
+                        
+                        <div style="margin: 12px 0; font-size: 13px;">
+                            <div style="margin: 6px 0;"><span style="color: #666;">Gender:</span> <span style="color: #000;">${genderSymbol} ${genderText}</span></div>
+                            <div style="margin: 6px 0;"><span style="color: #666;">Age:</span> <span style="color: #000;">${animal.age} / ${animal.speciesData.lifespan} months</span></div>
+                            <div style="margin: 6px 0;"><span style="color: #666;">Health:</span> <span style="color: #000;">${animal.health}%</span></div>
+                            <div style="margin: 6px 0;"><span style="color: #666;">Hunger:</span> <span style="color: #000;">${animal.hunger}%</span></div>
+                            ${pregnancyStatus}
+                            ${breedingStatus}
+                        </div>
+                        
+                        <div style="margin: 15px 0; padding-top: 15px; border-top: 1px solid #ccc; font-size: 12px;">
+                            <div style="margin: 5px 0;"><span style="color: #666;">Biome:</span> ${animal.speciesData.biome}</div>
+                            <div style="margin: 5px 0;"><span style="color: #666;">Niche:</span> ${animal.speciesData.niche}</div>
+                            <div style="margin: 5px 0;" class="${rarityClass}"><span style="color: #666;">Rarity:</span> ${animal.speciesData.rarity}</div>
+                            <div style="margin: 5px 0;"><span style="color: #666;">Lifespan:</span> ${animal.speciesData.lifespan} months</div>
+                            <div style="margin: 5px 0;"><span style="color: #666;">Breeding Age:</span> ${animal.speciesData.breedingAge} months</div>
+                        </div>
+                        
+                        <div style="margin-top: 20px; display: flex; gap: 10px;">
+                            <button onclick="game.promptRename(game.selectedAnimal)" style="flex: 1;">
+                                Rename
+                            </button>
+                            <button onclick="game.deselectAnimal()" style="flex: 1;">
+                                Close
+                            </button>
+                        </div>
+                    `;
+                }
+                // Check if we're showing an enclosure view
+                else if (this.selectedEnclosureView !== null && this.selectedEnclosureView !== undefined) {
+                    this.updateEnclosureView();
+                }
+                else {
+                    modal.style.display = 'none';
+                }
+            },
+
+            updateEnclosureView() {
+                const modal = document.getElementById('animalModal');
+                const details = document.getElementById('animalDetails');
+                const enclosureId = this.selectedEnclosureView;
+                const enclosure = this.enclosures[enclosureId];
+                
+                if (!enclosure) {
+                    modal.style.display = 'none';
+                    return;
+                }
+
+                modal.style.display = 'flex';
+
+                if (enclosure.animals.length === 0) {
+                    // Empty enclosure
+                    details.innerHTML = `
+                        <div style="text-align: center; padding: 20px;">
+                            <h3 style="margin-bottom: 10px;">Enclosure ${enclosureId + 1}</h3>
+                            <p style="color: #666;">This enclosure is empty.</p>
+                            <p style="margin-top: 10px; font-size: 12px;">Biome: ${enclosure.biome || 'none'}</p>
+                            <button onclick="game.deselectAnimal()" style="margin-top: 20px; width: 100%;">
+                                Close
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    // List all animals
+                    let animalsHtml = '';
+                    enclosure.animals.forEach(animal => {
+                        const rarityClass = `rarity-${animal.speciesData.rarity}`;
+                        const lifespanThreshold = animal.speciesData.lifespan * 0.8;
+                        const isElderly = animal.age >= lifespanThreshold;
+                        const elderlyBadge = isElderly ? '<span style="color: #c00; margin-left: 5px;">⚠</span>' : '';
+                        const genderSymbol = animal.gender === 'male' ? '♂' : '♀';
+                        const isBaby = animal.age < animal.speciesData.breedingAge;
+                        const char = isBaby ? animal.speciesData.char.toLowerCase() : animal.speciesData.char;
+                        
+                        animalsHtml += `
+                            <div style="padding: 10px; margin: 5px 0; border: 1px solid #ccc; cursor: pointer;" 
+                                 onclick="game.selectAnimal(game.entities.find(e => e.id === ${animal.id}))">
+                                <div style="font-size: 14px;">
+                                    <span style="color: ${animal.speciesData.color}; font-size: 18px;">${char}</span>
+                                    <strong style="margin-left: 8px;">${animal.name}</strong>
+                                    <span style="margin-left: 5px;">${genderSymbol}</span>
+                                    ${elderlyBadge}
+                                    ${animal.pregnant ? '<span style="margin-left: 5px; color: #c08;">❤️</span>' : ''}
+                                </div>
+                                <div style="font-size: 11px; color: #666; margin-top: 3px;">
+                                    <span class="${rarityClass}">${animal.speciesData.name}</span> • 
+                                    Age: ${animal.age}/${animal.speciesData.lifespan}mo • 
+                                    Health: ${animal.health}%
+                                </div>
+                            </div>
+                        `;
+                    });
+
+                    details.innerHTML = `
+                        <div>
+                            <h3 style="margin-bottom: 15px; text-align: center; border-bottom: 1px solid #ccc; padding-bottom: 10px;">
+                                Enclosure ${enclosureId + 1}
+                            </h3>
+                            <div style="font-size: 12px; color: #666; margin-bottom: 10px;">
+                                Biome: ${enclosure.biome || 'none'} • ${enclosure.animals.length} animal${enclosure.animals.length !== 1 ? 's' : ''}
+                            </div>
+                            <div style="max-height: 300px; overflow-y: auto;">
+                                ${animalsHtml}
+                            </div>
+                            <button onclick="game.deselectAnimal()" style="margin-top: 15px; width: 100%;">
+                                Close
+                            </button>
+                        </div>
+                    `;
+                }
+            },
+
+            update() {
+                if (!this.running || this.speed === 0) return;
+
+                this.tick++;
+
+                // Update day counter
+                if (this.tick % TICKS_PER_DAY === 0) {
+                    this.day++;
+                    this.collectIncome();
+                    this.ageAnimals();
+                }
+
+                // Update catalog stochastically
+                this.updateCatalog();
+
+                // Spawn guests
+                this.spawnGuest();
+
+                // Update entities
+                this.entities.forEach(entity => {
+                    if (entity.type === 'animal') {
+                        this.updateAnimal(entity);
+                    } else if (entity.type === 'guest') {
+                        this.updateGuest(entity);
+                    }
+                });
+
+                // Remove guests who have left
+                this.entities = this.entities.filter(e => {
+                    if (e.type === 'guest' && e.ticksInZoo > 200) {
+                        return false;
+                    }
+                    return true;
+                });
+            },
+
+            updateAnimal(animal) {
+                // Don't move if mouse is nearby (within 3 tiles)
+                if (this.hoveredEntity) {
+                    const dx = Math.abs(animal.x - this.hoveredEntity.x);
+                    const dy = Math.abs(animal.y - this.hoveredEntity.y);
+                    if (dx <= 3 && dy <= 3) return; // Freeze if within 3 tile radius
+                }
+                
+                // Slower, more natural wandering within enclosure
+                if (Math.random() < 0.15) {
+                    const enclosure = this.enclosures[animal.enclosure];
+                    
+                    // Get adjacent tiles within enclosure
+                    const directions = [
+                        { dx: 0, dy: -1 },
+                        { dx: 0, dy: 1 },
+                        { dx: -1, dy: 0 },
+                        { dx: 1, dy: 0 }
+                    ];
+                    
+                    const validMoves = [];
+                    directions.forEach(dir => {
+                        const newX = animal.x + dir.dx;
+                        const newY = animal.y + dir.dy;
+                        
+                        // Check if this is a valid enclosure tile
+                        if (enclosure.tiles.some(t => t.x === newX && t.y === newY)) {
+                            validMoves.push({ x: newX, y: newY });
+                        }
+                    });
+                    
+                    if (validMoves.length > 0) {
+                        const move = validMoves[Math.floor(Math.random() * validMoves.length)];
+                        animal.x = move.x;
+                        animal.y = move.y;
+                    }
+                }
+            },
+
+            updateGuest(guest) {
+                guest.ticksInZoo++;
+
+                // More frequent movement
+                if (Math.random() < 0.4) {
+                    // Get all valid adjacent path tiles
+                    const directions = [
+                        { dx: 0, dy: -1 },
+                        { dx: 0, dy: 1 },
+                        { dx: -1, dy: 0 },
+                        { dx: 1, dy: 0 }
+                    ];
+
+                    const validMoves = [];
+                    directions.forEach(dir => {
+                        const newX = guest.x + dir.dx;
+                        const newY = guest.y + dir.dy;
+
+                        if (newX >= 0 && newX < GRID_WIDTH && newY >= 0 && newY < GRID_HEIGHT) {
+                            const tile = this.grid[newY][newX];
+                            if (tile.type === 'path' || tile.type === 'entrance') {
+                                // Prefer moving away from entrance to explore
+                                const distFromEntrance = Math.abs(newY - this.entrance.y) + Math.abs(newX - this.entrance.x);
+                                validMoves.push({ x: newX, y: newY, score: distFromEntrance });
+                            }
+                        }
+                    });
+
+                    if (validMoves.length > 0) {
+                        // Bias toward exploring (moving away from entrance)
+                        validMoves.sort((a, b) => b.score - a.score);
+                        
+                        // 70% chance to pick the best move, 30% random
+                        const move = Math.random() < 0.7 ? validMoves[0] : 
+                                     validMoves[Math.floor(Math.random() * validMoves.length)];
+                        
+                        guest.x = move.x;
+                        guest.y = move.y;
+                    }
+                }
+            },
+
+            collectIncome() {
+                const guestCount = this.entities.filter(e => e.type === 'guest').length;
+                const animalCount = this.entities.filter(e => e.type === 'animal').length;
+                
+                // Base admission per guest
+                let income = guestCount * 10;
+                
+                // Bonus for rare animals
+                const rarityBonus = {
+                    common: 0,
+                    uncommon: 5,
+                    rare: 15,
+                    epic: 30,
+                    legendary: 50
+                };
+                
+                this.entities.filter(e => e.type === 'animal').forEach(animal => {
+                    income += rarityBonus[animal.speciesData.rarity] || 0;
+                });
+
+                this.money += income;
+            },
+
+            calculateAttractiveness() {
+                const animals = this.entities.filter(e => e.type === 'animal');
+                
+                if (animals.length === 0) {
+                    return {
+                        score: 0,
+                        rating: '☆☆☆☆☆',
+                        spawnChance: 0.005,
+                        breakdown: {
+                            baseScore: 0,
+                            animalCount: 0,
+                            rarityBonus: 0,
+                            diversityBonus: 0,
+                            total: 0
+                        },
+                        topAttractions: []
+                    };
+                }
+
+                let score = 0;
+                const breakdown = {
+                    baseScore: 0,
+                    animalCount: 0,
+                    rarityBonus: 0,
+                    diversityBonus: 0,
+                    total: 0
+                };
+
+                // Base score for having any animals at all
+                breakdown.baseScore = 10;
+                score += breakdown.baseScore;
+
+                // Animal count bonus (diminishing returns)
+                breakdown.animalCount = Math.min(animals.length * 5, 50);
+                score += breakdown.animalCount;
+
+                // Rarity bonuses
+                const rarityMultipliers = {
+                    common: 1,
+                    uncommon: 1.5,
+                    rare: 2,
+                    epic: 3,
+                    legendary: 5
+                };
+
+                animals.forEach(animal => {
+                    breakdown.rarityBonus += (rarityMultipliers[animal.speciesData.rarity] || 1) * 3;
+                });
+                score += breakdown.rarityBonus;
+
+                // Species diversity bonus
+                const uniqueSpecies = new Set(animals.map(a => a.species));
+                breakdown.diversityBonus = uniqueSpecies.size * 5;
+                score += breakdown.diversityBonus;
+
+                breakdown.total = score;
+
+                // Calculate spawn chance (cap at 30%)
+                const spawnChance = Math.min(score / 300, 0.30);
+
+                // Rating (stars out of 5)
+                let rating = '☆☆☆☆☆';
+                if (score >= 100) rating = '★★★★★';
+                else if (score >= 75) rating = '★★★★☆';
+                else if (score >= 50) rating = '★★★☆☆';
+                else if (score >= 25) rating = '★★☆☆☆';
+                else if (score >= 10) rating = '★☆☆☆☆';
+
+                // Top attractions (top 3 animals by rarity value)
+                const animalValues = animals.map(a => ({
+                    animal: a,
+                    value: rarityMultipliers[a.speciesData.rarity] || 1
+                }));
+                animalValues.sort((a, b) => b.value - a.value);
+                const topAttractions = animalValues.slice(0, 3).map(av => av.animal);
+
+                return {
+                    score: Math.round(score),
+                    rating,
+                    spawnChance,
+                    breakdown,
+                    topAttractions
+                };
+            },
+
+            ageAnimals() {
+                const deadAnimals = [];
+                const newborns = [];
+                
+                this.entities.filter(e => e.type === 'animal').forEach(animal => {
+                    animal.age++;
+                    
+                    // Handle pregnancy
+                    if (animal.pregnant) {
+                        animal.gestationRemaining--;
+                        if (animal.gestationRemaining <= 0) {
+                            // Give birth!
+                            animal.pregnant = false;
+                            animal.gestationRemaining = 0;
+                            
+                            const baby = this.spawnAnimal(animal.species, animal.enclosure);
+                            if (baby) {
+                                newborns.push(baby);
+                                this.showNotification(`🎉 ${baby.name} was born in Enclosure ${animal.enclosure + 1}!`);
+                            }
+                        }
+                    }
+                    
+                    // Check if animal has reached end of lifespan
+                    if (animal.age >= animal.speciesData.lifespan) {
+                        deadAnimals.push(animal);
+                    }
+                });
+                
+                // Check for breeding opportunities
+                this.checkBreeding();
+                
+                // Remove dead animals
+                deadAnimals.forEach(animal => {
+                    // Remove from entities array
+                    const entityIndex = this.entities.indexOf(animal);
+                    if (entityIndex > -1) {
+                        this.entities.splice(entityIndex, 1);
+                    }
+                    
+                    // Remove from enclosure
+                    const enclosure = this.enclosures[animal.enclosure];
+                    if (enclosure) {
+                        const animalIndex = enclosure.animals.indexOf(animal);
+                        if (animalIndex > -1) {
+                            enclosure.animals.splice(animalIndex, 1);
+                        }
+                    }
+                    
+                    // Show notification
+                    this.showNotification(`${animal.name} the ${animal.speciesData.name} has died of old age (${animal.age} months)`);
+                });
+                
+                // Close animal details if the selected animal died
+                if (this.selectedAnimal && deadAnimals.includes(this.selectedAnimal)) {
+                    this.deselectAnimal();
+                }
+            },
+
+            checkBreeding() {
+                // Check each enclosure for breeding opportunities
+                this.enclosures.forEach((enclosure, encId) => {
+                    if (enclosure.animals.length < 2) return;
+                    
+                    // Group animals by species
+                    const speciesGroups = {};
+                    enclosure.animals.forEach(animal => {
+                        if (!speciesGroups[animal.species]) {
+                            speciesGroups[animal.species] = [];
+                        }
+                        speciesGroups[animal.species].push(animal);
+                    });
+                    
+                    // Check each species group for breeding pairs
+                    Object.keys(speciesGroups).forEach(species => {
+                        const animals = speciesGroups[species];
+                        if (animals.length < 2) return;
+                        
+                        // Find eligible males and females
+                        const males = animals.filter(a => 
+                            a.gender === 'male' && 
+                            a.age >= a.speciesData.breedingAge &&
+                            a.health >= 70
+                        );
+                        
+                        const females = animals.filter(a => 
+                            a.gender === 'female' && 
+                            a.age >= a.speciesData.breedingAge &&
+                            a.health >= 70 &&
+                            !a.pregnant
+                        );
+                        
+                        if (males.length === 0 || females.length === 0) return;
+                        
+                        // Try to breed each eligible pair
+                        males.forEach(male => {
+                            females.forEach(female => {
+                                // Use species-specific breed chance
+                                const breedChance = female.speciesData.breedChance || 0.05;
+                                
+                                if (Math.random() < breedChance) {
+                                    // Success! Female becomes pregnant
+                                    female.pregnant = true;
+                                    female.gestationRemaining = female.speciesData.gestation;
+                                    
+                                    // Show floating heart effect
+                                    this.showFloatingHeart(female.x, female.y);
+                                    
+                                    this.showNotification(
+                                        `❤️ ${female.name} (♀) and ${male.name} (♂) are expecting a baby ${female.speciesData.name.toLowerCase()}! (${female.gestationRemaining} days)`
+                                    );
+                                }
+                            });
+                        });
+                    });
+                });
+            },
+
+            showFloatingHeart(gridX, gridY) {
+                // Calculate pixel position on screen
+                const zooGrid = document.getElementById('zooGrid');
+                const rect = zooGrid.getBoundingClientRect();
+                
+                // Approximate character dimensions
+                const charWidth = 8.4;
+                const lineHeight = 16.8;
+                
+                const pixelX = rect.left + (gridX * charWidth) + 10; // +10 for padding
+                const pixelY = rect.top + (gridY * lineHeight) + 10;
+                
+                // Create heart element
+                const heart = document.createElement('div');
+                heart.className = 'floating-heart';
+                heart.textContent = '❤️';
+                heart.style.left = pixelX + 'px';
+                heart.style.top = pixelY + 'px';
+                
+                document.body.appendChild(heart);
+                
+                // Remove after animation completes
+                setTimeout(() => {
+                    heart.remove();
+                }, 2000);
+            },
+
+            showNotification(message) {
+                // Store notification in game state
+                if (!this.notifications) {
+                    this.notifications = [];
+                }
+                this.notifications.push({
+                    message,
+                    time: this.day
+                });
+                
+                // Keep only last 5 notifications
+                if (this.notifications.length > 5) {
+                    this.notifications.shift();
+                }
+                
+                this.updateUI();
+            },
+
+            setSpeed(speed) {
+                this.speed = speed;
+                this.running = speed > 0;
+                
+                // Update button styles
+                document.querySelectorAll('.controls button').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                event.target.classList.add('active');
+            },
+
+            render() {
+                const gridEl = document.getElementById('zooGrid');
+                let html = '';
+
+                for (let y = 0; y < GRID_HEIGHT; y++) {
+                    let line = '';
+                    for (let x = 0; x < GRID_WIDTH; x++) {
+                        const tile = this.grid[y][x];
+                        
+                        // Check if there's an entity here
+                        const entity = this.entities.find(e => e.x === x && e.y === y);
+                        
+                        if (entity) {
+                            if (entity.type === 'animal') {
+                                // Check if animal is elderly (within last 20% of lifespan)
+                                const lifespanThreshold = entity.speciesData.lifespan * 0.8;
+                                const isElderly = entity.age >= lifespanThreshold;
+                                const isBaby = entity.age < entity.speciesData.breedingAge;
+                                
+                                // Determine character (lowercase for babies)
+                                const char = isBaby ? entity.speciesData.char.toLowerCase() : entity.speciesData.char;
+                                
+                                // Blink elderly animals (show/hide based on tick)
+                                const shouldShow = !isElderly || (this.tick % 20 < 10);
+                                
+                                if (shouldShow) {
+                                    line += `<span style="color: ${entity.speciesData.color}; cursor: pointer;" 
+                                                  data-animal-id="${entity.id}">${char}</span>`;
+                                } else {
+                                    line += `<span style="color: ${entity.speciesData.color}; opacity: 0.3; cursor: pointer;" 
+                                                  data-animal-id="${entity.id}">${char}</span>`;
+                                }
+                            } else if (entity.type === 'guest') {
+                                line += `<span style="color: #0066cc; cursor: pointer;" 
+                                              data-entity="${this.entities.indexOf(entity)}">@</span>`;
+                            }
+                        } else {
+                            // Highlight enclosures that can receive the pending purchase
+                            let color = tile.color;
+                            let cursor = '';
+                            let clickHandler = '';
+                            
+                            if (this.pendingPurchase && tile.type === 'enclosure') {
+                                if (this.canPlaceInEnclosure(tile.enclosure)) {
+                                    color = '#90ee90'; // Light green for compatible
+                                    cursor = 'cursor: pointer;';
+                                    clickHandler = `data-enclosure="${tile.enclosure}"`;
+                                }
+                            } else if (tile.type === 'enclosure') {
+                                // Make all enclosure tiles clickable to view animals
+                                cursor = 'cursor: pointer;';
+                                clickHandler = `data-enclosure-view="${tile.enclosure}"`;
+                            }
+                            
+                            line += `<span style="color: ${color}; ${cursor}" ${clickHandler}>${tile.char}</span>`;
+                        }
+                    }
+                    html += `<div>${line}</div>`;
+                }
+
+                gridEl.innerHTML = html;
+            },
+
+            updateUI() {
+                document.getElementById('money').textContent = '$' + this.money;
+                document.getElementById('day').textContent = this.day;
+                document.getElementById('guestCount').textContent = 
+                    this.entities.filter(e => e.type === 'guest').length;
+                document.getElementById('animalCount').textContent = 
+                    this.entities.filter(e => e.type === 'animal').length;
+
+                // Update attractiveness
+                const attractiveness = this.calculateAttractiveness();
+                document.getElementById('attractiveness').textContent = attractiveness.rating;
+
+                // Calculate daily income estimate
+                const guestCount = this.entities.filter(e => e.type === 'guest').length;
+                const rarityBonus = {
+                    common: 0, uncommon: 5, rare: 15, epic: 30, legendary: 50
+                };
+                let dailyIncome = guestCount * 10;
+                this.entities.filter(e => e.type === 'animal').forEach(animal => {
+                    dailyIncome += rarityBonus[animal.speciesData.rarity] || 0;
+                });
+                document.getElementById('dailyIncome').textContent = '$' + dailyIncome;
+
+                this.updateShopList();
+                this.updateNotifications();
+                
+                // Always update animal/enclosure details if modal is open
+                if (this.selectedAnimal || this.selectedEnclosureView !== null) {
+                    this.updateAnimalDetails();
+                }
+            },
+
+            updateNotifications() {
+                const panel = document.getElementById('notificationsPanel');
+                const list = document.getElementById('notificationsList');
+                
+                if (!this.notifications || this.notifications.length === 0) {
+                    panel.style.display = 'none';
+                    return;
+                }
+                
+                panel.style.display = 'block';
+                
+                let html = '';
+                this.notifications.slice().reverse().forEach(notif => {
+                    html += `<div style="margin: 5px 0; padding: 5px; border-left: 2px solid #ccc;">
+                        <div style="color: #666; font-size: 10px;">Day ${notif.time}</div>
+                        <div>${notif.message}</div>
+                    </div>`;
+                });
+                
+                list.innerHTML = html;
+            },
+
+            updateShopList() {
+                const buySection = document.getElementById('buySection');
+                
+                let html = '';
+                
+                if (this.pendingPurchase) {
+                    const p = this.pendingPurchase;
+                    const rarityClass = `rarity-${p.speciesData.rarity}`;
+                    
+                    html = `
+                        <div style="padding: 15px; background: #113311; border: 2px solid #ffaa00; margin-bottom: 15px;">
+                            <div style="font-weight: bold; color: #ffaa00; margin-bottom: 10px;">
+                                READY TO PLACE
+                            </div>
+                            <div style="margin: 8px 0;">
+                                <span style="color: ${p.speciesData.color}; font-size: 20px;">${p.speciesData.char}</span>
+                                <span class="${rarityClass}" style="font-size: 16px; margin-left: 8px;">${p.speciesData.name}</span>
+                            </div>
+                            <div style="margin: 5px 0; font-size: 11px;">
+                                <input type="text" value="${p.name}" 
+                                       onchange="game.pendingPurchase.name = this.value"
+                                       style="background: #000; color: #00ff00; border: 1px solid #00ff00; padding: 3px; width: 120px; font-family: 'Courier New';">
+                            </div>
+                            <div style="font-size: 11px; margin-top: 8px; color: #888;">
+                                Age: ${p.age} months • Biome: ${p.speciesData.biome} • Niche: ${p.speciesData.niche}
+                            </div>
+                            <div style="margin-top: 10px;">
+                                <button onclick="game.cancelPurchase()" style="font-size: 12px;">✕ Cancel</button>
+                            </div>
+                            <div style="margin-top: 10px; color: #ffaa00; font-size: 11px;">
+                                → Click a compatible enclosure to place
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                if (this.catalogAnimals.length === 0) {
+                    html += '<div style="color: #888; padding: 10px;">No animals available right now... check back soon!</div>';
+                } else {
+                    html += '<div style="font-size: 11px; margin-bottom: 10px; color: #888;">Available Animals (catalog rotates)</div>';
+                    
+                    // Show catalog animals
+                    this.catalogAnimals.forEach((animal, idx) => {
+                        const species = animal.speciesData;
+                        const rarityClass = `rarity-${species.rarity}`;
+                        const canAfford = this.money >= species.cost;
+                        const opacity = canAfford ? '1' : '0.4';
+                        
+                        html += `
+                            <div class="animal-item" 
+                                 style="opacity: ${opacity}; ${canAfford ? 'cursor: pointer;' : 'cursor: not-allowed;'}"
+                                 ${canAfford ? `onclick="game.startPurchase(game.catalogAnimals[${idx}])"` : ''}>
+                                <div>
+                                    <span style="color: ${species.color}; font-size: 18px;">${species.char}</span>
+                                    <span class="${rarityClass}" style="margin-left: 8px; font-weight: bold;">${species.name}</span>
+                                    <span class="money" style="float: right;">$${species.cost}</span>
+                                </div>
+                                <div style="font-size: 11px; margin-top: 3px; color: #888;">
+                                    "${animal.name}" • Age: ${animal.age}mo
+                                </div>
+                                <div style="font-size: 10px; margin-top: 2px; color: #666;">
+                                    ${species.biome} • ${species.niche} • ${species.rarity}
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+
+                buySection.innerHTML = html;
+            },
+
+            gameLoop() {
+                for (let i = 0; i < this.speed; i++) {
+                    this.update();
+                }
+                
+                this.render();
+                
+                if (this.tick % 10 === 0) {
+                    this.updateUI();
+                }
+
+                setTimeout(() => this.gameLoop(), TICK_RATE);
+            }
+        };
+
+        // Tooltip handling
+        document.addEventListener('DOMContentLoaded', () => {
+            const tooltip = document.getElementById('tooltip');
+            const zooGrid = document.getElementById('zooGrid');
+            let currentEntity = null;
+            let tooltipLocked = false;
+
+            // Click handling for enclosures and animals
+            zooGrid.addEventListener('click', (e) => {
+                // Check for enclosure click to place animal
+                if (e.target.hasAttribute('data-enclosure') && game.pendingPurchase) {
+                    const enclosureId = parseInt(e.target.getAttribute('data-enclosure'));
+                    game.placeAnimal(enclosureId);
+                    return;
+                }
+
+                // Check for enclosure click to view animals
+                if (e.target.hasAttribute('data-enclosure-view')) {
+                    const enclosureId = parseInt(e.target.getAttribute('data-enclosure-view'));
+                    game.showEnclosureAnimals(enclosureId);
+                    return;
+                }
+
+                // Legacy animal click (still works if you manage to hit the animal)
+                if (e.target.hasAttribute('data-animal-id')) {
+                    const animalId = parseInt(e.target.getAttribute('data-animal-id'));
+                    const animal = game.entities.find(e => e.type === 'animal' && e.id === animalId);
+                    
+                    if (animal) {
+                        game.selectAnimal(animal);
+                        tooltip.classList.remove('visible');
+                        tooltipLocked = false;
+                    }
+                }
+            });
+
+            // Keep tooltip open when interacting with it
+            tooltip.addEventListener('mouseenter', () => {
+                tooltipLocked = true;
+            });
+
+            tooltip.addEventListener('mouseleave', () => {
+                tooltipLocked = false;
+                tooltip.classList.remove('visible');
+            });
+
+            zooGrid.addEventListener('mousemove', (e) => {
+                if (tooltipLocked) return;
+
+                // Check for animal by ID first
+                if (e.target.hasAttribute('data-animal-id')) {
+                    const animalId = parseInt(e.target.getAttribute('data-animal-id'));
+                    const animal = game.entities.find(ent => ent.type === 'animal' && ent.id === animalId);
+                    
+                    if (animal) {
+                        game.hoveredEntity = { x: animal.x, y: animal.y };
+                        const rarityClass = `rarity-${animal.speciesData.rarity}`;
+                        const content = `
+                            <div class="tooltip-title">
+                                ${animal.speciesData.name}
+                            </div>
+                            <div style="margin: 5px 0; color: #000;">
+                                "${animal.name}"
+                            </div>
+                            <div style="font-size: 10px; margin-top: 8px; color: #666;">
+                                Click to view details
+                            </div>
+                        `;
+                        
+                        tooltip.innerHTML = content;
+                        tooltip.style.left = (e.pageX + 15) + 'px';
+                        tooltip.style.top = (e.pageY + 15) + 'px';
+                        tooltip.classList.add('visible');
+                        return;
+                    }
+                }
+                
+                // Check for other entities by index
+                const target = e.target.closest('[data-entity]');
+                
+                if (target) {
+                    const entityIdx = parseInt(target.getAttribute('data-entity'));
+                    const entity = game.entities[entityIdx];
+                    
+                    if (entity) {
+                        game.hoveredEntity = { x: entity.x, y: entity.y };
+                        let content = '';
+                        
+                        if (entity.type === 'guest') {
+                            content = `
+                                <div class="tooltip-title">Guest</div>
+                                <div>Enjoying the zoo!</div>
+                            `;
+                        }
+                        
+                        tooltip.innerHTML = content;
+                        tooltip.style.left = (e.pageX + 15) + 'px';
+                        tooltip.style.top = (e.pageY + 15) + 'px';
+                        tooltip.classList.add('visible');
+                    }
+                } else {
+                    game.hoveredEntity = null;
+                    if (!tooltipLocked) {
+                        tooltip.classList.remove('visible');
+                    }
+                }
+            });
+
+            zooGrid.addEventListener('mouseleave', () => {
+                game.hoveredEntity = null; // Unfreeze animals
+                if (!tooltipLocked) {
+                    tooltip.classList.remove('visible');
+                }
+            });
+        });
+
+        // Start the game
+        window.addEventListener('load', () => {
+            game.init();
+        });
+    </script>
+</body>
+</html>
